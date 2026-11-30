@@ -140,6 +140,8 @@ Wear 명령은 **DataLayerListenerService**가 받아 현재 위치와 lap을 �
 - 저장소에는 자동 CI/CD workflow가 없었습니다.
 - AWS를 사용한 근거는 없습니다.
 
+<a id="field-bottlenecks"></a>
+
 ### 현장에서 드러난 병목
 
 1. 고정밀 위치 요청 간격이 0이고 callback마다 Room write가 발생했습니다.
@@ -248,6 +250,8 @@ STOP_REQUESTED
 
 배터리 온도 40°C 이상 또는 Android thermal 상태가 MODERATE 이상일 때 작업을 제한하는 로컬 thermal circuit breaker도 두었습니다. 다만 마지막 봉인 시점까지 비충전 2시간 실기기 필드 기준과 모든 단절·복구 조합을 통과하지는 못했습니다.
 
+<a id="ml-pipeline"></a>
+
 ### 온디바이스 ML0 → PDR / ML1 → ML2
 
 ~~~mermaid
@@ -349,6 +353,8 @@ Model Lab은 제품 지문이 없는 한 후보 세대와 **AWAITING_HOLDOUT** c
 | 저사양 VM 안에서 서버 image build | GitHub Actions matrix build 후 GHCR image pull | 이후 원격 cloud 자체를 종료 |
 
 설계 선택과 trade-off는 [엔지니어링 결정](04-engineering-decisions.md)에 별도로 기록했습니다.
+
+<a id="server-build"></a>
 
 ## Backend, CI/CD와 클라우드의 변화
 

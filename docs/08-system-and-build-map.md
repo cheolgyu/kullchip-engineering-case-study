@@ -88,6 +88,8 @@ sequenceDiagram
 
 [공통 빌드](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/shared-server-build.Dockerfile#L1-L10)와 [실행 이미지 분리](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/shared-server-build.Dockerfile#L12-L17)는 이미 공개한 원본 발췌입니다. GCP VM·GHCR·Cloudflare·Caddy를 잇는 배포는 역사적 개발 기록이며, 최종 8.1에서는 원격 결합을 종료했습니다. 현재 가동 중인 서비스나 AWS 시스템으로 표시하지 않습니다.
 
+<a id="source-ci"></a>
+
 ## 5. 제품 원본의 검증 경로와 공개 사례집 CI 구분
 
 원본 봉인 트리에는 workflow 10개가 있으며, 아래는 그중 주요 검증 경로입니다. 전체를 ‘4개 CI’ 또는 ‘모두 수동’이라고 묶지 않습니다.
