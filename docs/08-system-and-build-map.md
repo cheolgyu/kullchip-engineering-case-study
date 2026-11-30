@@ -25,6 +25,9 @@ flowchart TB
     Candidate --> Gate["제품 가치 gate<br/>최종 8.1 자동 판정 미승격"]
 ```
 
+<details>
+<summary>구현·테스트 근거 펼치기 · 입력, 저장, 재전송, ACK, 모델 권한</summary>
+
 ### 어느 구현에서 확인할 수 있는가
 
 | 책임 | 구현과 테스트 |
@@ -36,6 +39,8 @@ flowchart TB
 | 계산 실행과 제품 노출의 차이 | [권한 미충족 시 delegate 미실행](../evidence/selected-source/android/AuthorityGatedMotionEngine.kt#L20-L48), [readiness 정책](../evidence/selected-source/android/ProductModelReadiness.kt#L152-L247), [검증 테스트](../evidence/selected-source/android/ProductModelReadinessPolicyTest.kt#L274-L296) |
 
 spool의 파일 동기화는 레코드 수·시간 조건과 seal/flush에 따라 수행합니다. 매 센서 표본마다 즉시 fsync하는 구조가 아닙니다. 재전송·중복 검사·ACK 후 정리는 연결 단절에 대응하는 정책이며, 저장장치 고장까지 포함한 절대 무손실이나 전체 exactly-once 보장을 뜻하지 않습니다.
+
+</details>
 
 ## 2. 전송·commit·ACK·원본 정리의 순서
 
@@ -60,7 +65,7 @@ sequenceDiagram
 
 ## 3. ML 분기: 센서 값에서 제품 사실까지
 
-[README의 ML 분기 그림과 입력 계약](../README.md)은 ML0의 `50×6` 몸축 변환에서 Motion/PDR, ML1 몸짓, ML1 leash가 갈라지고 ML2가 몸짓 확률 `27×32`의 시간축을 읽는 구성을 보여줍니다. ML0는 학습된 행동 분류기가 아니며, leash는 ML2 입력에서 제외합니다.
+[상세 기록의 ML 분기 그림과 입력 계약](09-detailed-case-study.md)은 ML0의 `50×6` 몸축 변환에서 Motion/PDR, ML1 몸짓, ML1 leash가 갈라지고 ML2가 몸짓 확률 `27×32`의 시간축을 읽는 구성을 보여줍니다. ML0는 학습된 행동 분류기가 아니며, leash는 ML2 입력에서 제외합니다.
 
 - [ML0 정렬과 fallback 발췌](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/ml0-alignment.kt#L1-L36): 정렬 경로·품질과 RAW/feature 계보를 구분합니다.
 - [ML2 입력 계보 발췌](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/ml2-input-lineage.kt#L1-L42): 축·라벨·상위 모델 SHA와 입력 hash를 확인합니다.
@@ -71,7 +76,7 @@ sequenceDiagram
 
 ## 4. 과거 서버: 공통 Docker 빌드에서 5개 실행 서비스로
 
-[README의 서버 분기 그림](../README.md)은 공통·도메인 library 27개와 실행 서비스 5개를 나눈 역사적 서버 구성을 설명합니다. 동일 Dockerfile의 builder가 다섯 바이너리를 빌드하고 `SERVICE_NAME`에 따라 하나를 선택해 distroless 이미지에 복사합니다.
+[상세 기록의 서버 분기 그림](09-detailed-case-study.md)은 공통·도메인 library 27개와 실행 서비스 5개를 나눈 역사적 서버 구성을 설명합니다. 동일 Dockerfile의 builder가 다섯 바이너리를 빌드하고 `SERVICE_NAME`에 따라 하나를 선택해 distroless 이미지에 복사합니다.
 
 | 실행 서비스 | 맡은 영역 |
 | --- | --- |
