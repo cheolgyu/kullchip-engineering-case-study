@@ -6,7 +6,23 @@
 
 이 저장소는 출시 제품의 전체 소스가 아닙니다. 비공개 원본 저장소의 **kullchip-8.1.0-sealed** 기준에서 개인정보, 위치 원본, 인증정보, 내부 프롬프트와 생성 산출물을 제외하고 설계 판단·대표 구현·집계 검증 결과만 선별한 공개 포트폴리오입니다.
 
-[English summary](README.en.md) · [기술 계보](docs/01-lineage.md) · [시스템 아키텍처](docs/02-architecture.md) · [검증 해설](docs/03-validation.md) · [주장 범위](docs/06-claims-boundary.md)
+[English summary](README.en.md) · [구성도와 코드 지도](docs/08-system-and-build-map.md) · [기술 계보](docs/01-lineage.md) · [시스템 아키텍처](docs/02-architecture.md) · [검증 해설](docs/03-validation.md) · [주장 범위](docs/06-claims-boundary.md)
+
+## 먼저 볼 설계와 구현 코드
+
+**입력·저장·파생 처리·제품 노출의 책임을 나누고, 정상 처리뿐 아니라 연결 단절·저장 실패·모델 미합격을 다룬 구현**입니다. 아래 링크에서 구현과 그 경계를 검사하는 테스트를 함께 볼 수 있습니다.
+
+| 해결한 문제 | 직접 구성한 구조 | 구현·검증 코드 |
+|---|---|---|
+| 여러 센서 입력과 저장·drain의 처리 순서가 꼬임 | 단일 IO owner와 bounded channel로 입력·drain 메시지 직렬화 | [입력 owner](evidence/selected-source/android/SensorIngressOwner.kt#L30-L78) · [포화·닫힘과 메시지 처리](evidence/selected-source/android/SensorIngressOwner.kt#L115-L147) · [테스트](evidence/selected-source/android/SensorIngressOwnerTest.kt#L31-L89) |
+| 워치가 전송 성공만 보고 원본을 지움 | 모바일 durable 저장 결과를 기다린 뒤 ACK. 저장 실패·timeout은 성공으로 반환하지 않음 | [commit 경계](evidence/selected-source/android/SensorIngressOwner.kt#L198-L250) · [commit 후 ACK 발췌](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/commit-before-ack.kt#L1-L20) · [실패 테스트](evidence/selected-source/android/SensorIngressOwnerTest.kt#L91-L175) |
+| 연결 단절·중복 전송·잘못된 ACK | 파일 segment spool, batch/byte 상한, payload SHA·identity 확인, FIFO 정리 | [spool 상한·중복 검사](evidence/selected-source/android/SegmentedWearBatchSpool.kt#L82-L107) · [ACK 검증](evidence/selected-source/android/WearSensorAckValidation.kt#L8-L27) · [복구·잘린 tail·충돌 테스트](evidence/selected-source/android/SegmentedWearBatchSpoolTest.kt#L15-L96) |
+| 센서 좌표와 모델 입력의 의미가 섞임 | ML0 정렬·품질 기록, ML1 출력과 상위 artifact 계보를 ML2 입력에 연결 | [ML0 정렬 발췌](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/ml0-alignment.kt#L1-L36) · [ML2 입력 계보 발췌](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/ml2-input-lineage.kt#L1-L42) |
+| 모델이 실행되면 제품 준비 완료로 오해 | artifact·corpus·holdout·제품 가치 gate를 분리하고 미승격 모델 실행·노출 차단 | [실행 gate](evidence/selected-source/android/AuthorityGatedMotionEngine.kt#L20-L48) · [readiness 정책](evidence/selected-source/android/ProductModelReadiness.kt#L152-L247) · [테스트](evidence/selected-source/android/ProductModelReadinessPolicyTest.kt#L274-L296) |
+| 기준 위치와 추정 품질을 확인하지 않고 경로를 사용 | 유효한 GNSS anchor·frame을 검사하고 drift budget 초과 결과를 제품 사용 불가로 표시 | [PDR 경계](evidence/selected-source/android/AnchoredPdrEngine.kt#L16-L88) · [테스트](evidence/selected-source/android/AnchoredPdrEngineTest.kt#L293-L315) |
+| 과거 서버의 서비스별 빌드·계약 중복 | 공통 Rust Docker 빌드에서 5개 실행 서비스로 분기, Protobuf 사본 drift 검사 | [공통 빌드·선택 runtime 발췌](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/shared-server-build.Dockerfile#L1-L17) · [Proto CI 검사 발췌](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/proto-drift-guard.sh#L1-L20) |
+
+전체 실행 구성, 전송·저장 순서, 역사적 서버 분기와 CI 범위는 [구성도와 코드 지도](docs/08-system-and-build-map.md)에 모았습니다. 모델의 제품 가치 미합격과 봉인 결론은 아래 검증 결과와 함께 읽어 주세요.
 
 ## 한눈에 보는 결론
 
@@ -230,6 +246,24 @@ STOP_REQUESTED
 
 ### 온디바이스 ML0 → PDR / ML1 → ML2
 
+~~~mermaid
+flowchart TB
+    Raw["휴대폰에서 승인한 PET_WATCH_IMU 창<br/>1초 · 50×6"] --> ML0["ML0<br/>몸축 정렬 · 품질과 lineage 기록"]
+    ML0 --> Motion["Motion 모델<br/>1초 이동 거리 후보"]
+    Motion --> PDR["실제 GNSS anchor + PDR 후보"]
+    ML0 --> Body["ML1 몸짓<br/>6개 축 · 26개 확률"]
+    Body --> Frames["26개 확률 + 불확실도<br/>27차원 × 32프레임"]
+    Frames --> ML2["ML2 사건 후보<br/>배변 준비 / none"]
+    ML0 --> Leash["ML1 leash<br/>독립 관계 head"]
+    PDR --> Gate["artifact · checkpoint · holdout<br/>제품 가치 gate"]
+    Body --> Gate
+    ML2 --> Gate
+    Leash --> Gate
+    Gate -->|최종 8.1 미합격| Lab["Model Lab 진단 범위<br/>제품 자동 판정 차단"]
+~~~
+
+ML0에서 Motion/PDR·몸짓 ML1·leash가 갈라지고, ML2는 몸짓 확률의 시간축을 읽습니다. leash는 ML2 입력에 넣지 않습니다. 이 그림은 입력·책임의 구분이며 각 모델의 제품화 성공을 의미하지 않습니다.
+
 여기서 **온디바이스**는 모델이 반려견 시계에서 돈다는 뜻이 아닙니다. 반려견 시계는 GNSS·가속도·자이로와 선택적 회전 벡터를 수집해 spool로 보낼 뿐이며 Room, TFLite/LiteRT, 학습 정책과 제품 판정은 갖지 않습니다. 휴대폰의 **SensorIngressOwner**가 RAW를 Room에 commit한 뒤 **SensorDerivationOwner**와 **ModelComputeOwner**가 ML0, Motion/PDR, ML1, ML2를 실행합니다. 학습 가능한 head의 미세조정과 checkpoint 저장도 휴대폰에서 수행합니다.
 
 아래의 `50×6`, 몸축 정렬, `27×32` 계약과 세부 평가 수치는 비공개 봉인 태그 **kullchip-8.1.0-sealed**의 코드·검증 보고서를 다시 대조한 요약입니다. 공개 `selected-source`에는 개인정보·RAW와 함께 전체 feature assembler, normalizer, ML2 구현을 포함하지 않았으므로, 공개본만으로 모델 pipeline 전체를 재현할 수 있다고 주장하지 않습니다.
@@ -328,6 +362,20 @@ Android / Admin Web
 ~~~
 
 보존된 backend source에는 Rust multi-crate, Tokio, tonic, Axum, SQLx/PostgreSQL, Prometheus, JWT, H3와 cron scheduler가 있습니다. 계정·산책·돌봄·안전·소셜·알림·기억·실종견·관리자 등의 domain, unary API, live/share/SOS relay, FCM outbox notifier와 batch job을 나눴습니다. Admin은 React/Vite, ConnectRPC, Leaflet, Recharts를 사용했습니다.
+
+공통·도메인 library 27개와 실행 서비스 5개를 나눴습니다. 아래는 **역사적 서버의 공통 Dockerfile이 5개 바이너리를 빌드한 뒤, `SERVICE_NAME`으로 선택한 하나를 distroless 실행 이미지에 넣는 구조**입니다.
+
+~~~mermaid
+flowchart TB
+    Core["공통·도메인 Rust crate 27개"] --> Build["공통 Docker builder<br/>5개 바이너리 release build<br/>Cargo registry · git cache"]
+    Build -->|SERVICE_NAME| Admin["admin-api<br/>distroless runtime"]
+    Build -->|SERVICE_NAME| Unary["grpc-unary<br/>distroless runtime"]
+    Build -->|SERVICE_NAME| Relay["grpc-relay<br/>distroless runtime"]
+    Build -->|SERVICE_NAME| Notifier["grpc-notifier<br/>distroless runtime"]
+    Build -->|SERVICE_NAME| Batch["batch-server<br/>distroless runtime"]
+~~~
+
+[5개 바이너리의 공통 빌드와 서비스 선택](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/shared-server-build.Dockerfile#L1-L10) → [선택한 실행 파일만 runtime에 복사](https://github.com/cheolgyu/engineering-problem-solving-notes/blob/306f41cf6bb116e31b5b483ae028eec047bb4d57/evidence/kullchip/shared-server-build.Dockerfile#L12-L17)에서 그림의 각 분기를 확인할 수 있습니다. 이는 Dockerfile 내부의 공통 단계이며, CI 전체에서 컴파일이 정확히 한 번만 실행된다는 주장은 아닙니다.
 
 이 구성은 **역사적 개발·배포 경로**이며 최종 8.1의 현재 운영 backend가 아닙니다.
 

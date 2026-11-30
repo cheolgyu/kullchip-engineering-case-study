@@ -25,7 +25,7 @@
 
 - 구현: [`AnchoredPdrEngine.kt`](../evidence/selected-source/android/AnchoredPdrEngine.kt)
 - 테스트: [`AnchoredPdrEngineTest.kt`](../evidence/selected-source/android/AnchoredPdrEngineTest.kt)
-- 설계 불변식: 유효한 GNSS anchor 없이는 좌표를 내지 않음, 비정상 frame 거부, drift budget 초과 결과 차단
+- 설계 불변식: 유효한 GNSS anchor 없이는 좌표를 내지 않음, 비정상 frame 거부, drift budget 초과 결과는 제품 사용 불가로 표시하고 진단용 좌표와 구분
 - 주장 범위: PDR 후보와 안전 경계를 보여 주며 다중 사용자·다중 기기 정확도 검증 완료를 의미하지 않음
 
 ## Wear ACK validation
